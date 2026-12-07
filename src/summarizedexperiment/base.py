@@ -1187,8 +1187,7 @@ class BaseSE(ut.BiocObject):
         tcols = self._cols.to_pandas()
         if self._column_names is not None:
             tcols.index = self._column_names
-
-        if tcols.empty:
+        elif tcols.empty:
             tcols.index = range(self._shape[1])
 
         obj = AnnData(

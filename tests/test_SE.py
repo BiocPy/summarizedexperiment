@@ -194,3 +194,17 @@ def test_SE_delayed():
     assert adata is not None
     assert isinstance(adata, AnnData)
     assert adata.shape == (20, 100)
+
+
+def test_SE_to_anndata_zero_col_data():
+    for column_data in (None, BiocFrame(number_of_rows=3), BiocFrame({"batch": [1, 1, 2]})):
+        tse = SummarizedExperiment(
+            assays={"counts": np.arange(6).reshape(2, 3)},
+            row_names=["g1", "g2"],
+            column_names=["s3", "s1", "s2"],
+            column_data=column_data,
+        )
+        adata = tse.to_anndata()
+        assert list(adata.var_names) == ["g1", "g2"]
+        assert list(adata.obs_names) == ["s3", "s1", "s2"]
+        assert adata.layers["counts"].tolist() == [[0, 3], [1, 4], [2, 5]]
