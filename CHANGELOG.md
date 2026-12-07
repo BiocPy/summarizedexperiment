@@ -1,8 +1,9 @@
 # Changelog
 
-## Version 0.8.0
+## Version 0.8.0 - 0.8.1
 
 - Migrate to hatch.
+- Fix bug with export to anndata when column names is not set in SE/RSE.
 
 ## Version 0.7.0
 
