@@ -1018,6 +1018,23 @@ class RangedSummarizedExperiment(SummarizedExperiment):
         """Alias for :py:meth:`~to_summarizedexperiment`."""
         return self.to_summarizedexperiment()
 
+    def to_anndata(self, coerce_metadata: bool = True):
+        """Transform :py:class:`~RangedSummarizedExperiment` into an :py:class:`~anndata.AnnData` representation.
+
+        Merges ``row_ranges`` with ``row_data`` into ``AnnData.var`` via
+        :py:meth:`~to_summarizedexperiment` before converting to ``AnnData``.
+
+        Args:
+            coerce_metadata:
+                Whether to recursively convert :py:class:`~biocutils.NamedList.NamedList`
+                containers in ``metadata`` into plain ``dict`` objects for
+                ``AnnData.uns``. Defaults to ``True``.
+
+        Returns:
+            An ``AnnData`` representation of the experiment.
+        """
+        return self.to_summarizedexperiment().to_anndata(coerce_metadata=coerce_metadata)
+
 
 ############################
 ######>> combine ops <<#####

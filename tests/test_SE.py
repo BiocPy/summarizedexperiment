@@ -1,12 +1,16 @@
 from random import random
 
+import anndata as ad
+from anndata import AnnData
 from biocframe import BiocFrame
+from biocutils import NamedList
+import delayedarray
 import numpy as np
 import pandas as pd
+import pytest
+
 from summarizedexperiment.SummarizedExperiment import SummarizedExperiment
 from summarizedexperiment.RangedSummarizedExperiment import RangedSummarizedExperiment
-import delayedarray
-from anndata import AnnData
 
 __author__ = "jkanche"
 __copyright__ = "jkanche"
@@ -208,3 +212,75 @@ def test_SE_to_anndata_zero_col_data():
         assert list(adata.var_names) == ["g1", "g2"]
         assert list(adata.obs_names) == ["s3", "s1", "s2"]
         assert adata.layers["counts"].tolist() == [[0, 3], [1, 4], [2, 5]]
+
+
+def test_SE_to_anndata_metadata(tmp_path):
+    for label, metadata, expected in (
+        ("empty", {}, {}),
+        ("scalar", {"source": "P"}, {"source": "P"}),
+        (
+            "nested",
+            {"source": NamedList.from_dict({"project": "P"})},
+            {"source": {"project": "P"}},
+        ),
+    ):
+        tse = SummarizedExperiment(
+            assays={"counts": np.ones((2, 3))},
+            row_names=["g1", "g2"],
+            column_names=["s1", "s2", "s3"],
+            metadata=metadata,
+        )
+        adata = tse.to_anndata()
+        assert dict(adata.uns) == expected
+
+        path = tmp_path / f"{label}.h5ad"
+        adata.write_h5ad(path)
+        read_back = ad.read_h5ad(path)
+        assert dict(read_back.uns) == expected
+
+    # Nested NamedList inside a list is still converted to a plain dict
+    tse_list = SummarizedExperiment(
+        assays={"counts": np.ones((2, 3))},
+        row_names=["g1", "g2"],
+        column_names=["s1", "s2", "s3"],
+        metadata={"items": [NamedList.from_dict({"a": 1})]},
+    )
+    assert dict(tse_list.to_anndata().uns) == {"items": [{"a": 1}]}
+
+    # Unnamed NamedList
+    tse_unnamed = SummarizedExperiment(
+        assays={"counts": np.ones((2, 3))},
+        row_names=["g1", "g2"],
+        column_names=["s1", "s2", "s3"],
+        metadata=NamedList(["P", "Q"]),
+    )
+    with pytest.warns(UserWarning, match="Unnamed 'NamedList'"):
+        adata_unnamed = tse_unnamed.to_anndata()
+    assert dict(adata_unnamed.uns) == {"item1": "P", "item2": "Q"}
+
+    # Duplicate and empty names in NamedList
+    tse_dup = SummarizedExperiment(
+        assays={"counts": np.ones((2, 3))},
+        row_names=["g1", "g2"],
+        column_names=["s1", "s2", "s3"],
+        metadata=NamedList(["P", "Q", "R"], names=["source", "source", ""]),
+    )
+    with pytest.warns(UserWarning):
+        adata_dup = tse_dup.to_anndata()
+    assert dict(adata_dup.uns) == {"source": "P", "source.1": "Q", "item3": "R"}
+
+    # Opting out with coerce_metadata=False passes self.metadata directly
+    # (AnnData < 0.14 raises ValueError; AnnData >= 0.14 keeps nested NamedList)
+    nested_nl = NamedList.from_dict({"project": "P"})
+    tse_raw = SummarizedExperiment(
+        assays={"counts": np.ones((2, 3))},
+        row_names=["g1", "g2"],
+        column_names=["s1", "s2", "s3"],
+        metadata={"source": nested_nl},
+    )
+    try:
+        adata_raw = tse_raw.to_anndata(coerce_metadata=False)
+    except ValueError as err:
+        assert "Only mutable mapping types" in str(err)
+    else:
+        assert isinstance(adata_raw.uns["source"], NamedList)

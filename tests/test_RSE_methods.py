@@ -1,5 +1,6 @@
 from random import random
 
+from biocframe import BiocFrame
 import genomicranges
 import numpy as np
 import pandas as pd
@@ -286,3 +287,24 @@ def test_RSE_genomic_slice():
     sliced_1d = rse[query_gr]
     assert sliced_1d.shape == (1, 2)
     assert sliced_1d.row_ranges.get_seqnames() == ["chr2"]
+
+
+def test_RSE_to_anndata():
+    rse = RangedSummarizedExperiment(
+        assays={"counts": counts},
+        row_ranges=gr,
+        row_data=BiocFrame({"gene_id": [f"g{i}" for i in range(nrows)]}),
+        column_data=col_data,
+        row_names=[f"r{i}" for i in range(nrows)],
+        column_names=[f"c{i}" for i in range(ncols)],
+        metadata={"source": {"project": "P"}},
+    )
+
+    adata = rse.to_anndata()
+    assert adata.shape == (ncols, nrows)
+    assert list(adata.var_names) == [f"r{i}" for i in range(nrows)]
+    assert list(adata.obs_names) == [f"c{i}" for i in range(ncols)]
+    assert "gene_id" in adata.var.columns
+    for col in ("seqnames", "starts", "ends", "strand", "score", "GC"):
+        assert col in adata.var.columns
+    assert dict(adata.uns) == {"source": {"project": "P"}}
