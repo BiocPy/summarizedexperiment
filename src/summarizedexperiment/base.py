@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import warnings
 from collections import OrderedDict, namedtuple
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 from warnings import warn
 
@@ -114,6 +114,65 @@ def _validate_cols(cols, names, shape):
 
         if len(set(names)) != len(names):
             warn("'column_data' does not contain unique 'row_names'.", UserWarning)
+
+
+def _sanitize_metadata_for_anndata(value: Any) -> Any:
+    """Recursively convert ``NamedList`` containers into plain ``dict``s for ``AnnData.uns``."""
+    if isinstance(value, ut.NamedList):
+        if len(value) == 0:
+            return {}
+
+        names = value.names
+        if names is None:
+            warn(
+                "Unnamed 'NamedList' in metadata; assigning positional names for AnnData export.",
+                UserWarning,
+            )
+            return {f"item{i + 1}": _sanitize_metadata_for_anndata(item) for i, item in enumerate(value)}
+
+        result = {}
+        has_empty = False
+        has_dup = False
+        for i, (name, item) in enumerate(zip(names, value)):
+            if name is None or name == "":
+                has_empty = True
+                candidate = f"item{i + 1}"
+            else:
+                candidate = str(name)
+
+            key = candidate
+            if key in result:
+                if candidate == str(name):
+                    has_dup = True
+                suffix = 1
+                while f"{candidate}.{suffix}" in result:
+                    suffix += 1
+                key = f"{candidate}.{suffix}"
+
+            result[key] = _sanitize_metadata_for_anndata(item)
+
+        if has_empty:
+            warn(
+                "Empty name(s) in 'NamedList' metadata; assigning positional names for AnnData export.",
+                UserWarning,
+            )
+        if has_dup:
+            warn(
+                "Duplicate name(s) in 'NamedList' metadata; disambiguating for AnnData export.",
+                UserWarning,
+            )
+        return result
+
+    if isinstance(value, Mapping):
+        return {str(k): _sanitize_metadata_for_anndata(v) for k, v in value.items()}
+
+    if isinstance(value, list):
+        return [_sanitize_metadata_for_anndata(v) for v in value]
+
+    if isinstance(value, tuple):
+        return tuple(_sanitize_metadata_for_anndata(v) for v in value)
+
+    return value
 
 
 class BaseSE(ut.BiocObject):
@@ -1147,8 +1206,20 @@ class BaseSE(ut.BiocObject):
     ######>> AnnData interop <<#####
     ################################
 
-    def to_anndata(self):
+    def to_anndata(self, coerce_metadata: bool = True):
         """Transform :py:class:`~BaseSE`-like into a :py:class:`~anndata.AnnData` representation.
+
+        Args:
+            coerce_metadata:
+                Whether to recursively convert :py:class:`~biocutils.NamedList.NamedList`
+                containers in ``metadata`` into plain ``dict`` objects for
+                ``AnnData.uns``. When ``True``, unnamed or empty-named entries are
+                assigned positional names (``item1``, ``item2``, ...), and duplicate
+                names are disambiguated with numeric suffixes (``.1``, ``.2``, ...),
+                emitting a ``UserWarning`` in each case. When ``False``, ``metadata``
+                is passed directly to ``AnnData``.
+
+                Defaults to ``True``.
 
         Returns:
             An ``AnnData`` representation of the experiment.
@@ -1193,7 +1264,7 @@ class BaseSE(ut.BiocObject):
         obj = AnnData(
             obs=tcols,
             var=trows,
-            uns=self.metadata,
+            uns=_sanitize_metadata_for_anndata(self.metadata) if coerce_metadata else self.metadata,
             layers=layers,
         )
 
