@@ -128,10 +128,7 @@ def _sanitize_metadata_for_anndata(value: Any) -> Any:
                 "Unnamed 'NamedList' in metadata; assigning positional names for AnnData export.",
                 UserWarning,
             )
-            return {
-                f"item{i + 1}": _sanitize_metadata_for_anndata(item)
-                for i, item in enumerate(value)
-            }
+            return {f"item{i + 1}": _sanitize_metadata_for_anndata(item) for i, item in enumerate(value)}
 
         result = {}
         has_empty = False
