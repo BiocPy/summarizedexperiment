@@ -110,7 +110,7 @@ docstring-code-line-length = 20
 strict = true
 
 [tool.pytest.ini_options]
-addopts = "--cov --cov-report term-missing"
+addopts = "--cov==summarizedexperiment --cov-report term-missing"
 testpaths = [
     "tests",
 ]
