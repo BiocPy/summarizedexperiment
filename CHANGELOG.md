@@ -1,9 +1,10 @@
 # Changelog
 
-## Version 0.8.0 - 0.8.1
+## Version 0.8.0 - 0.8.2
 
 - Migrate to hatch.
 - Fix bug with export to anndata when column names is not set in SE/RSE.
+- Better support for metadata when coercing objects to AnnData.
 
 ## Version 0.7.0
 
