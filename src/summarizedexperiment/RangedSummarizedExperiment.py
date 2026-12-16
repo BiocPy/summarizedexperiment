@@ -328,7 +328,7 @@ class RangedSummarizedExperiment(SummarizedExperiment):
 
         return output
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Check if the current object is equal to another.
 
         Args:
