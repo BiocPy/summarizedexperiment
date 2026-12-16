@@ -81,6 +81,55 @@ def _sanitize_ranges_frame(frame, num_rows: int):
     return frame
 
 
+def _seqinfo_equal(s1: Any, s2: Any) -> bool:
+    """Compare two ``SeqInfo`` objects for equality."""
+    if s1 is s2:
+        return True
+    if s1 is None or s2 is None:
+        return False
+    return (
+        s1.get_seqnames() == s2.get_seqnames()
+        and s1.get_seqlengths() == s2.get_seqlengths()
+        and s1.get_is_circular() == s2.get_is_circular()
+        and s1.get_genome() == s2.get_genome()
+    )
+
+
+def _row_ranges_equal(r1: Any, r2: Any) -> bool:
+    """Compare two ``row_ranges`` objects for equality."""
+    if r1 is r2:
+        return True
+    if r1 is None or r2 is None:
+        return False
+    if type(r1) is not type(r2):
+        return False
+
+    if isinstance(r1, GenomicRanges):
+        return (
+            len(r1) == len(r2)
+            and np.array_equal(r1.get_seqnames(), r2.get_seqnames())
+            and np.array_equal(r1.get_start(), r2.get_start())
+            and np.array_equal(r1.get_end(), r2.get_end())
+            and np.array_equal(r1.get_strand(), r2.get_strand())
+            and r1.get_names() == r2.get_names()
+            and r1.get_mcols() == r2.get_mcols()
+            and r1.get_metadata() == r2.get_metadata()
+            and _seqinfo_equal(r1.get_seqinfo(), r2.get_seqinfo())
+        )
+
+    if isinstance(r1, CompressedGenomicRangesList):
+        return (
+            len(r1) == len(r2)
+            and r1.get_names() == r2.get_names()
+            and r1.get_element_metadata() == r2.get_element_metadata()
+            and r1.get_metadata() == r2.get_metadata()
+            and [len(x) for x in r1] == [len(x) for x in r2]
+            and _row_ranges_equal(r1.get_unlist_data(), r2.get_unlist_data())
+        )
+
+    return bool(r1 == r2)
+
+
 class RangedSummarizedExperiment(SummarizedExperiment):
     """RangedSummarizedExperiment class to represent genomic experiment data, genomic features as
     :py:class:`~genomicranges.GenomicRanges.GenomicRanges` or
@@ -278,6 +327,21 @@ class RangedSummarizedExperiment(SummarizedExperiment):
         output += f"metadata({len(self.metadata)!s}): {ut.print_truncated_list(list(self.metadata.keys()), sep=' ', include_brackets=False, transform=lambda y: y)}"
 
         return output
+
+    def __eq__(self, other: Any) -> bool:
+        """Check if the current object is equal to another.
+
+        Args:
+            other:
+                Object to compare with.
+
+        Returns:
+            True if the objects are equal, False otherwise.
+        """
+        if not super().__eq__(other):
+            return False
+
+        return _row_ranges_equal(self._row_ranges, other._row_ranges)
 
     ############################
     ######>> row_ranges <<######
