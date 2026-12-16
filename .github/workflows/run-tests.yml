@@ -28,7 +28,7 @@ jobs:
   test:
     strategy:
       matrix:
-        which-python: [ 'latest', 'oldest' ]
+        which-python: [ '3.14', 'oldest' ]
         platform:
           - ubuntu-latest
           - macos-latest
