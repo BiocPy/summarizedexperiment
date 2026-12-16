@@ -170,7 +170,7 @@ def _sanitize_metadata_for_anndata(value: Any) -> Any:
         return [_sanitize_metadata_for_anndata(v) for v in value]
 
     if isinstance(value, tuple):
-        return tuple(_sanitize_metadata_for_anndata(v) for v in value)
+        return list(_sanitize_metadata_for_anndata(v) for v in value)
 
     return value
 
