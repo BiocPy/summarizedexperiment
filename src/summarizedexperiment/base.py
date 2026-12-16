@@ -8,6 +8,7 @@ from warnings import warn
 
 import biocframe
 import biocutils as ut
+import numpy as np
 
 from ._frameutils import _sanitize_frame
 from .type_checks import is_matrix_like
@@ -173,6 +174,54 @@ def _sanitize_metadata_for_anndata(value: Any) -> Any:
         return list(_sanitize_metadata_for_anndata(v) for v in value)
 
     return value
+
+
+def _matrices_equal(m1: Any, m2: Any) -> bool:
+    """Compare two assay matrix-like objects for elementwise equality."""
+    if m1 is m2:
+        return True
+
+    if getattr(m1, "shape", None) != getattr(m2, "shape", None):
+        return False
+
+    try:
+        from delayedarray import (
+            DelayedArray,
+            is_sparse,
+            to_dense_array,
+            to_scipy_sparse_matrix,
+        )
+
+        if isinstance(m1, DelayedArray) or isinstance(m2, DelayedArray):
+            if is_sparse(m1) and is_sparse(m2):
+                m1 = to_scipy_sparse_matrix(m1)
+                m2 = to_scipy_sparse_matrix(m2)
+            else:
+                return np.array_equal(to_dense_array(m1), to_dense_array(m2))
+    except ImportError:
+        pass
+
+    try:
+        from scipy import sparse
+
+        s1 = sparse.issparse(m1)
+        s2 = sparse.issparse(m2)
+        if s1 or s2:
+            if s1 and s2:
+                return (m1 != m2).nnz == 0
+            a1 = m1.toarray() if s1 else np.asarray(m1)
+            a2 = m2.toarray() if s2 else np.asarray(m2)
+            return np.array_equal(a1, a2)
+    except ImportError:
+        pass
+
+    if isinstance(m1, np.ndarray) or isinstance(m2, np.ndarray):
+        return np.array_equal(m1, m2)
+
+    try:
+        return bool(m1 == m2)
+    except Exception:
+        return np.array_equal(m1, m2)
 
 
 class BaseSE(ut.BiocObject):
@@ -419,6 +468,46 @@ class BaseSE(ut.BiocObject):
         output += f"metadata({len(self.metadata)!s}): {ut.print_truncated_list(list(self.metadata.keys()), sep=' ', include_brackets=False, transform=lambda y: y)}"
 
         return output
+
+    def __eq__(self, other: object) -> bool:
+        """Check if the current object is equal to another.
+
+        Args:
+            other:
+                Object to compare with.
+
+        Returns:
+            True if the objects are equal, False otherwise.
+        """
+        if type(self) is not type(other):
+            return False
+
+        if self._shape != other._shape:
+            return False
+
+        if self._row_names != other._row_names:
+            return False
+
+        if self._column_names != other._column_names:
+            return False
+
+        if self._rows != other._rows:
+            return False
+
+        if self._cols != other._cols:
+            return False
+
+        if self._metadata != other._metadata:
+            return False
+
+        if self._assays.keys() != other._assays.keys():
+            return False
+
+        for k in self._assays:
+            if not _matrices_equal(self._assays[k], other._assays[k]):
+                return False
+
+        return True
 
     ########################
     ######>> assays <<######
