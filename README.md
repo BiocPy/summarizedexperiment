@@ -108,7 +108,7 @@ trse = RangedSummarizedExperiment(
     column_names(0):
     metadata(0):
 
-For more examples, checkout the [documentation](https://biocpy.github.io/SummarizedExperiment/).
+For more examples, checkout the [documentation](https://biocpy.github.io/summarizedexperiment/).
 
 <!-- pyscaffold-notes -->
 
